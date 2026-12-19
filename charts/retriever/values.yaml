@@ -762,33 +762,47 @@ defaultIngress:
 
 ###### Network Policy ######
 
-# Optional NetworkPolicy for controlling pod network access
-# Disabled by default
-# When enabled, creates network policies to restrict ingress/egress traffic
+# Admits traffic to the retriever pods only from pods of this release and from
+# the ingress controller. Egress is not restricted unless egress rules are set.
 networkPolicy:
-  enabled: false
+  enabled: true
 
-  # Ingress rules (incoming traffic to retriever pods)
-  # Example: Allow traffic from ingress controller namespace
+  # Selects the ingress controller pods allowed to reach the HTTP port.
+  # The default matches ingress-nginx in any namespace. Set to null to drop the rule.
+  ingressController:
+    namespaceSelector: {}
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: ingress-nginx
+
+  # Additional ingress rules, for example a metrics scraper or a load balancer
+  # that sends traffic straight to pod IPs (such as an AWS ALB with target-type ip).
   ingress: []
     # - from:
     #     - namespaceSelector:
     #         matchLabels:
-    #           name: ingress-nginx
+    #           kubernetes.io/metadata.name: monitoring
+    #       podSelector:
+    #         matchLabels:
+    #           app.kubernetes.io/name: prometheus
+    #   ports:
+    #     - protocol: TCP
+    #       port: 2020
+    # - from:
+    #     - ipBlock:
+    #         cidr: 10.0.0.0/16
     #   ports:
     #     - protocol: TCP
     #       port: 8080
 
   # Egress rules (outgoing traffic from retriever pods)
-  # Example: Allow HTTPS to S3/SQS
+  # Leave empty to allow all egress. Setting any rule restricts egress to those rules.
   egress: []
     # - to:
     #     - namespaceSelector: {}
     #   ports:
     #     - protocol: TCP
     #       port: 443
-    #     - protocol: TCP
-    #       port: 80
 
 ################################################################################
 # SECURITY & POD CONFIGURATION

@@ -8,7 +8,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: {{ include "log10x-retriever.name" . }}
+      {{- include "log10x-retriever.podSelectorLabels" . | nindent 6 }}
 
   policyTypes:
     - Ingress
@@ -16,10 +16,26 @@ spec:
     - Egress
     {{- end }}
 
-  {{- with .Values.networkPolicy.ingress }}
   ingress:
+    # Pods of this release.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "log10x-retriever.podSelectorLabels" . | nindent 14 }}
+    {{- with .Values.networkPolicy.ingressController }}
+    # The ingress controller.
+    - from:
+        - namespaceSelector:
+            {{- toYaml .namespaceSelector | nindent 12 }}
+          podSelector:
+            {{- toYaml .podSelector | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.service.containerPort }}
+    {{- end }}
+    {{- with .Values.networkPolicy.ingress }}
     {{- toYaml . | nindent 4 }}
-  {{- end }}
+    {{- end }}
 
   {{- with .Values.networkPolicy.egress }}
   egress:
