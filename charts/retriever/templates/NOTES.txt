@@ -204,4 +204,28 @@ To manually trigger a scheduled query:
   kubectl create job --from=cronjob/{{ include "log10x-retriever.fullname" . }}-scheduled-query-<schedule-name> <manual-job-name>
 {{- end }}
 
+{{- $albIngress := false }}
+{{- range $cluster := .Values.clusters }}
+{{- $ingressConfig := $cluster.ingress | default dict }}
+{{- $ingressEnabled := $.Values.defaultIngress.enabled }}
+{{- if hasKey $ingressConfig "enabled" }}{{ $ingressEnabled = $ingressConfig.enabled }}{{ end }}
+{{- $className := $ingressConfig.className | default $.Values.defaultIngress.className }}
+{{- if and $ingressEnabled (eq (toString $className) "alb") }}{{ $albIngress = true }}{{ end }}
+{{- end }}
+{{- if and $albIngress .Values.networkPolicy.enabled (not .Values.networkPolicy.ingress) }}
+
+WARNING: an ingress uses the alb class and the network policy has no extra ingress rule.
+An AWS ALB with target-type ip reaches the pods from VPC addresses, which the policy blocks.
+Add an ipBlock rule for the ALB subnets under networkPolicy.ingress, for example:
+
+  networkPolicy:
+    ingress:
+      - from:
+          - ipBlock:
+              cidr: <ALB subnet CIDR>
+        ports:
+          - port: 8080
+            protocol: TCP
+{{- end }}
+
 For more information, visit: https://github.com/log-10x/helm-charts
