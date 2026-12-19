@@ -28,6 +28,7 @@ spec:
       {{- end }}
       labels:
         app: {{ include "log10x-retriever.name" $ }}
+        app.kubernetes.io/instance: {{ $.Release.Name }}
         cluster: {{ $cluster.name }}
         {{- if include "log10x-retriever.azureWorkloadIdentity" $ }}
         azure.workload.identity/use: "true"

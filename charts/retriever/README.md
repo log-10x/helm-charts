@@ -485,6 +485,10 @@ kubectl cp my-namespace/<indexer-pod-name>:/heap-dumps/heapdump.hprof ./heapdump
 
 **Note:** When overriding `JAVA_OPTS_APPEND`, you must include all required Quarkus options (shown in the example above) to ensure the application runs correctly.
 
+### Network Policy
+
+A NetworkPolicy is on by default. Retriever pods accept traffic only from pods of the same release and from the ingress controller, which `networkPolicy.ingressController` selects (default: pods labelled `app.kubernetes.io/name: ingress-nginx` in any namespace). Add other sources, such as a Prometheus scraper or an ALB with `target-type: ip`, under `networkPolicy.ingress`, or set `networkPolicy.enabled: false`.
+
 ### Custom Configuration with ConfigMaps
 
 You can mount additional configuration files using extraVolumes:

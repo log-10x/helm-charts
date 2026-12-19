@@ -42,6 +42,14 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{/*
+Labels that identify the pods of this release
+*/}}
+{{- define "log10x-retriever.podSelectorLabels" -}}
+app: {{ include "log10x-retriever.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{/*
 Create the name of the service account to use
 */}}
 {{- define "log10x-retriever.serviceAccountName" -}}
