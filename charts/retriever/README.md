@@ -234,7 +234,7 @@ Queries use Log10x YAML-style configuration expressions that are parsed by the q
 
 - Cron schedules run in UTC.
 - A job can hold several queries. They are sent one after another.
-- CronJobs use the retriever service account. Its role needs `sqs:SendMessage`.
+- **IAM permissions**: CronJobs use the same service account as retriever pods. The IRSA role that grants `sqs:ReceiveMessage` for query workers automatically provides `sqs:SendMessage` permission needed by CronJobs
 - Each query needs `from` and `to`. Your pipeline configuration supplies defaults for the other fields.
 
 **Monitoring scheduled queries:**
@@ -259,7 +259,9 @@ Set `storage.provider: azure` to use Azure Blob Storage and Azure Storage Queues
 
 ### Provisioning Script
 
-`scripts/azure/provision-retriever.sh` creates everything the chart needs on Azure, including an AKS cluster, and writes the values file:
+`scripts/azure/provision-retriever.sh` creates everything the chart needs on Azure, including an AKS cluster, and writes the values file.
+
+Run it from the chart folder, after `helm pull log10x/retriever-10x --version 1.0.27 --untar`.
 
 ```bash
 bash scripts/azure/provision-retriever.sh \
@@ -281,7 +283,7 @@ Settings you can change:
 
 - **Image tag.** `--image-tag` defaults to `1.1.183`, the chart's `appVersion`. The values file pins it as `image.tag`.
 - **Node size.** `--node-size` or `AKS_NODE_SIZE`, default `Standard_D2s_v7`. If your subscription refuses it, the script prints the command that lists the sizes you can use.
-- **Operator roles.** The script grants you `Storage Blob Data Contributor` and `Storage Queue Data Contributor` on the account.
+- **Operator roles.** The script grants the signed in operator `Storage Blob Data Contributor` and `Storage Queue Data Contributor` on the account, alongside the managed identity the pods use.
 
 To skip the operator grant, pass `--no-operator-roles`, and pass `--account-key` on every data plane command instead.
 
