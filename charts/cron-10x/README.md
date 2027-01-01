@@ -13,7 +13,7 @@ helm install my-compiler log10x/cron-10x \
   -f my-compiler.yaml
 ```
 
-Download the licence from [console.log10x.com](https://console.log10x.com). Prefer `--set-file` over `--set` so the JWT never lands in shell history. The chart checks for a licence at install.
+Download the licence from [console.log10x.com](https://console.log10x.com). Prefer `--set-file` over `--set` so the JWT never lands in shell history. A licence token is required: the install fails unless `tenx.licenseJwt` or `tenx.licenseSecret` is set.
 
 Example values files are in [`examples/`](examples): `minimal.yaml`, `gitops.yaml`, `airgapped.yaml`.
 

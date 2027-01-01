@@ -230,7 +230,7 @@ The chart deploys a [DaemonSet](https://kubernetes.io/docs/concepts/workloads/co
 ### Data flow
 
 ```
-Container logs → Fluent Bit (tailer) → Unix socket (Forward protocol) → 10x sidecar → your metrics backend
+Container logs → Fluent Bit (tailer) → Unix socket (Forward protocol) → 10x sidecar → Log10x SaaS
 ```
 
 1. **Fluent Bit** tails container logs, adds Kubernetes metadata, applies the filters and forwards to the sidecar.

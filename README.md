@@ -20,7 +20,7 @@ This installs the Reporter, which runs beside your existing log forwarder and do
 |-------|--------------|
 | [`reporter-10x`](charts/reporter) | Shows what each log pattern costs. Runs as a DaemonSet beside your existing forwarder. |
 | [`retriever-10x`](charts/retriever) | Queries logs kept in your own S3 or Azure Blob storage and streams the results to your log platform. |
-| [`cron-10x`](charts/cron-10x) | Runs the 10x Compiler on a schedule to build a symbol library from your source code. |
+| [`cron-10x`](charts/cron-10x) | Runs the 10x Compiler on a schedule to build a symbol library from your source code. Needs a licence token. |
 
 Each chart's README lists its settings. The full guides are at [doc.log10x.com](https://doc.log10x.com).
 

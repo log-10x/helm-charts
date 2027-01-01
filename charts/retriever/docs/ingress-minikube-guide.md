@@ -12,6 +12,8 @@ The chart exposes the index and query endpoints over HTTP through a Kubernetes I
 
 ## Configure
 
+An NGINX ingress controller must be running in the cluster. Add these keys to your Retriever values file.
+
 ```yaml
 defaultIngress:
   enabled: true
@@ -32,6 +34,14 @@ clusters:
       host: "indexer.example.com"   # overrides defaultIngress.host
   - name: query-handler
     roles: ["query"]
+```
+
+Create both Secrets in the release namespace first:
+
+```bash
+htpasswd -c auth user
+kubectl create secret generic retriever-basic-auth --from-file=auth
+kubectl create secret tls retriever-tls-secret --cert=tls.crt --key=tls.key
 ```
 
 Configure authentication and TLS for production. Without them, the endpoints are publicly accessible over plain HTTP.
