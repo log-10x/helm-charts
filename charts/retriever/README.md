@@ -20,7 +20,7 @@ On Azure, substitute Azure Storage Queues and Blob containers and see
 ```bash
 helm repo add log10x https://log-10x.github.io/helm-charts
 helm install my-retriever log10x/retriever-10x \
-  --version 1.0.28 \
+  --version 1.0.29 \
   --set log10xApiKey="your-api-key" \
   --set indexQueueUrl="https://sqs.us-west-2.amazonaws.com/.../index-queue" \
   --set queryQueueUrl="https://sqs.us-west-2.amazonaws.com/.../query-queue" \
@@ -99,7 +99,7 @@ fluentBit:
 Install:
 
 ```bash
-helm install my-retriever log10x/retriever-10x --version 1.0.28 -f values.yaml
+helm install my-retriever log10x/retriever-10x --version 1.0.29 -f values.yaml
 ```
 
 ## Roles
@@ -261,7 +261,7 @@ Set `storage.provider: azure` to use Azure Blob Storage and Azure Storage Queues
 
 `scripts/azure/provision-retriever.sh` creates everything the chart needs on Azure, including an AKS cluster, and writes the values file.
 
-Run it from the chart folder, after `helm pull log10x/retriever-10x --version 1.0.28 --untar`.
+Run it from the chart folder, after `helm pull log10x/retriever-10x --version 1.0.29 --untar`.
 
 ```bash
 bash scripts/azure/provision-retriever.sh \
@@ -343,7 +343,7 @@ storage:
 Install with the key kept out of the values file:
 
 ```bash
-helm install my-retriever log10x/retriever-10x --version 1.0.28 \
+helm install my-retriever log10x/retriever-10x --version 1.0.29 \
   -f azure-values.yaml \
   --set-string storage.azure.auth.accountKey="$AZURE_STORAGE_KEY"
 ```
@@ -409,7 +409,32 @@ clusters:
         value: "-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager -Djdk.httpclient.allowRestrictedHeaders=host -Dfile.encoding=UTF-8"
 ```
 
+### Network Policy
+
+A NetworkPolicy is on by default and allows no callers to reach the Retriever pods. It takes effect on clusters whose network plugin enforces NetworkPolicy. Health probes and `kubectl port-forward` keep working.
+
+To allow a caller, add it to `networkPolicy.ingress`. This example allows the pods that run the Log10x MCP server in the `tools` namespace:
+
+```yaml
+networkPolicy:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tools
+          podSelector:
+            matchLabels:
+              app: log10x-mcp
+      ports:
+        - protocol: TCP
+          port: 8080
+```
+
+To allow every pod in a namespace, such as an ingress controller's, leave out `podSelector`. For a load balancer that sends traffic straight to pod IPs, use an `ipBlock` with its subnet.
+
 ### Ingress
+
+The ingress is off by default. To enable it, configure authentication on it, then set `defaultIngress.enabled` and `defaultIngress.authenticatesCallers` to `true`. The install fails while an ingress is enabled without `authenticatesCallers`.
 
 To call the index and query endpoints over HTTP, see the [ingress guide](https://github.com/log-10x/helm-charts/blob/main/charts/retriever/docs/ingress-minikube-guide.md).
 

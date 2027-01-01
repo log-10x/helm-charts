@@ -66,7 +66,7 @@ DRY_RUN="false"
 # Chart.yaml sits next to it. When one does sit next to it, at ../../Chart.yaml,
 # check_chart_version below compares the two and warns on drift, which is the
 # case every run out of a git checkout or a 'helm pull --untar' takes.
-CHART_VERSION="1.0.28"
+CHART_VERSION="1.0.29"
 
 # AKS node pool for a cluster this script creates. Two nodes carry the
 # all-in-one retriever and leave headroom for the workload identity webhook.

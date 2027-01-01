@@ -74,6 +74,22 @@
 {{- end }}
 {{- end }}
 
+{{- /* An enabled ingress must be declared as authenticating its callers */ -}}
+{{- range .Values.clusters }}
+  {{- $ingressConfig := .ingress | default dict }}
+  {{- $ingressEnabled := $.Values.defaultIngress.enabled }}
+  {{- if hasKey $ingressConfig "enabled" }}
+    {{- $ingressEnabled = $ingressConfig.enabled }}
+  {{- end }}
+  {{- $authenticatesCallers := $.Values.defaultIngress.authenticatesCallers }}
+  {{- if hasKey $ingressConfig "authenticatesCallers" }}
+    {{- $authenticatesCallers = $ingressConfig.authenticatesCallers }}
+  {{- end }}
+  {{- if and $ingressEnabled (or (has "index" .roles) (has "query" .roles)) (ne (toString $authenticatesCallers) "true") }}
+    {{- fail (printf "cluster '%s': the ingress is enabled but not declared as authenticating callers. Configure authentication on the ingress, then set defaultIngress.authenticatesCallers (or this cluster's ingress.authenticatesCallers) to true." .name) }}
+  {{- end }}
+{{- end }}
+
 {{- /* Validate TLS configuration */ -}}
 {{- $validTlsSources := list "cert-manager" "secret" "alb" }}
 {{- if .Values.defaultIngress.tls }}

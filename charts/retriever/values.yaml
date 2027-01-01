@@ -434,12 +434,13 @@ clusters:
     # Per-cluster ingress configuration (optional)
     # Overrides defaultIngress settings for this specific cluster
     # When ingress is enabled, role-based routing automatically exposes:
-    #   - /retriever/index (if cluster has 'index' role)
-    #   - /retriever/query (if cluster has 'query' role)
+    #   - /streamer/index (if cluster has 'index' role)
+    #   - /streamer/query and /streamer/query/<id>/status (if cluster has 'query' role)
     #   - /metrics/load (if cluster has 'index' or 'query' role)
     #   - /pipeline endpoint is NOT exposed (debugging only)
     ingress: {}
       # enabled: true  # Override defaultIngress.enabled for this cluster
+      # authenticatesCallers: true  # Override defaultIngress.authenticatesCallers
       # host: "all-in-one.retriever.example.com"  # Override hostname
       # className: ""  # Override ingress class
       # annotations: {}  # Merge with or override defaultIngress.annotations
@@ -699,9 +700,15 @@ service:
 defaultIngress:
   # Enable ingress for exposing REST endpoints
   # When enabled, per-cluster ingress resources are created with role-based routing
-  # IMPORTANT: For production, configure authentication via annotations (see examples below)
-  # and enable TLS. Without these, endpoints are publicly accessible over plain HTTP.
-  enabled: true
+  # Also set authenticatesCallers below, and allow the ingress controller in
+  # networkPolicy.ingress. Enable TLS for production.
+  enabled: false
+
+  # States that the ingress authenticates callers. An enabled ingress requires true.
+  # Configure the authentication itself on the ingress controller, for example with
+  # the annotations below.
+  # Individual clusters can override with cluster.ingress.authenticatesCallers
+  authenticatesCallers: false
 
   # Ingress class name (nginx, alb, traefik, etc.)
   # Leave empty to use the cluster's default ingress class
@@ -762,19 +769,19 @@ defaultIngress:
 
 ###### Network Policy ######
 
-# Optional NetworkPolicy for controlling pod network access
-# Disabled by default
-# When enabled, creates network policies to restrict ingress/egress traffic
+# NetworkPolicy for controlling pod network access
+# Enabled by default, with no allowed callers
 networkPolicy:
-  enabled: false
+  enabled: true
 
   # Ingress rules (incoming traffic to retriever pods)
+  # Each entry allows callers. An empty list allows none.
   # Example: Allow traffic from ingress controller namespace
   ingress: []
     # - from:
     #     - namespaceSelector:
     #         matchLabels:
-    #           name: ingress-nginx
+    #           kubernetes.io/metadata.name: ingress-nginx
     #   ports:
     #     - protocol: TCP
     #       port: 8080
