@@ -20,7 +20,7 @@ On Azure, substitute Azure Storage Queues and Blob containers and see
 ```bash
 helm repo add log10x https://log-10x.github.io/helm-charts
 helm install my-retriever log10x/retriever-10x \
-  --version 1.0.27 \
+  --version 1.0.28 \
   --set log10xApiKey="your-api-key" \
   --set indexQueueUrl="https://sqs.us-west-2.amazonaws.com/.../index-queue" \
   --set queryQueueUrl="https://sqs.us-west-2.amazonaws.com/.../query-queue" \
@@ -99,7 +99,7 @@ fluentBit:
 Install:
 
 ```bash
-helm install my-retriever log10x/retriever-10x --version 1.0.27 -f values.yaml
+helm install my-retriever log10x/retriever-10x --version 1.0.28 -f values.yaml
 ```
 
 ## Roles
@@ -234,7 +234,7 @@ Queries use Log10x YAML-style configuration expressions that are parsed by the q
 
 - Cron schedules run in UTC.
 - A job can hold several queries. They are sent one after another.
-- **IAM permissions**: CronJobs use the same service account as retriever pods. The IRSA role that grants `sqs:ReceiveMessage` for query workers automatically provides `sqs:SendMessage` permission needed by CronJobs
+- **IAM permissions**: CronJobs use the retriever pods' service account, so its IAM role needs both `sqs:ReceiveMessage` and `sqs:SendMessage`. The Log10x Terraform module grants both.
 - Each query needs `from` and `to`. Your pipeline configuration supplies defaults for the other fields.
 
 **Monitoring scheduled queries:**
@@ -261,7 +261,7 @@ Set `storage.provider: azure` to use Azure Blob Storage and Azure Storage Queues
 
 `scripts/azure/provision-retriever.sh` creates everything the chart needs on Azure, including an AKS cluster, and writes the values file.
 
-Run it from the chart folder, after `helm pull log10x/retriever-10x --version 1.0.27 --untar`.
+Run it from the chart folder, after `helm pull log10x/retriever-10x --version 1.0.28 --untar`.
 
 ```bash
 bash scripts/azure/provision-retriever.sh \
@@ -343,7 +343,7 @@ storage:
 Install with the key kept out of the values file:
 
 ```bash
-helm install my-retriever log10x/retriever-10x --version 1.0.27 \
+helm install my-retriever log10x/retriever-10x --version 1.0.28 \
   -f azure-values.yaml \
   --set-string storage.azure.auth.accountKey="$AZURE_STORAGE_KEY"
 ```

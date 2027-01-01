@@ -6,7 +6,7 @@ maintainers:
     name: log10x
 name: retriever-10x
 type: application
-version: 1.0.27
+version: 1.0.28
 # artifacthub.io/images below names this tag. Change both together.
 appVersion: 1.1.183
 annotations:
