@@ -1,46 +1,21 @@
-# 🔟❎ Log10x Reporter Helm chart
+# Log10x Reporter Helm chart
 
-[Log10x](https://doc.log10x.com) is an observability runtime that executes in edge/cloud environments to optimize and reduce the cost of analyzing and storing log/trace data.
+Adds cost visibility and pattern analysis to your current logging stack, with zero changes to applications or forwarders.
 
-This chart deploys a non-invasive [Log10x Reporter](https://doc.log10x.com/apps/reporter/) as a parallel DaemonSet that tails container logs, ships them to a co-located Log10x engine sidecar, and reports per-pattern analytics to the metrics backend you configure, without replacing your existing log forwarder.
+The [Log10x Reporter](https://doc.log10x.com/apps/reporter/) runs as a DaemonSet beside your log forwarder. It tails container logs and reports per-pattern analytics to the metrics backend you configure.
 
-Use this chart to add cost visibility and pattern analysis on top of your current logging stack with zero changes to applications or existing forwarders.
-
-## How to deploy
-
-Deployment instructions for the Reporter are found [Here](https://doc.log10x.com/apps/reporter/deploy/)
-
-## Installation
-
-To add the `log10x` helm repo, run:
+## Install
 
 ```sh
 helm repo add log10x https://log-10x.github.io/helm-charts
-```
-
-To install a release named `my-log10x-reporter`, run:
-
-```sh
 helm install my-log10x-reporter log10x/reporter-10x
 ```
 
-## Chart values
+By default it collects logs from all namespaces. CPU requests total 150m per node, and the engine has a 768Mi memory limit.
 
-```sh
-helm show values log10x/reporter-10x
-```
+To choose a metrics backend, follow the [deployment guide](https://doc.log10x.com/apps/reporter/deploy/).
 
-## Quick start
-
-A minimal yaml setting up reporting is:
-
-```yaml
-log10xLicenseJwt: "YOUR-LOG10X-LICENSE-JWT"
-```
-
-That's all. Defaults collect logs from all namespaces and ship them to the 10x sidecar. Per node the engine peaks at about 340 Mi on a microservices stream, within a 768Mi limit, and the CPU requests total 150m.
-
-For full chart options check out [values.yaml](values.yaml), or the [examples](https://github.com/log-10x/helm-charts/tree/main/charts/reporter/examples) directory for complete sample configurations.
+For every option, see [values.yaml](values.yaml). The [examples](https://github.com/log-10x/helm-charts/tree/main/charts/reporter/examples) directory holds complete configurations.
 
 ## Configuration
 
@@ -48,7 +23,9 @@ For full chart options check out [values.yaml](values.yaml), or the [examples](h
 
 #### Log10x license
 
-A license is optional: with none configured the engine runs on its built-in Free tier (up to 10 nodes, airgapped). For a production license, see [licensing](https://doc.log10x.com/manage/license/). When `log10xLicenseJwt` is set, the chart creates a Kubernetes Secret from the `log10xLicenseJwt` value and mounts it as a file in the engine container (read via `TENX_LICENSE_FILE`):
+The Log10x engine is free on up to 10 nodes with no licence token, and priced per node above that. See [pricing](https://www.log10x.com/pricing).
+
+To use your own [license](https://doc.log10x.com/manage/license/), set `log10xLicenseJwt`. The chart stores it in a Secret and mounts it as a file in the engine container:
 
 ```yaml
 log10xLicenseJwt: "your-actual-license-jwt"
@@ -70,8 +47,6 @@ licenseSecret:
   existingSecret: "my-existing-secret"
   secretKey: "log10x-license"
 ```
-
-**Validation:** The license is required. `helm install` fails at render time, before anything reaches the cluster, if `log10xLicenseJwt` is empty while `licenseSecret.create` is true, or if `licenseSecret.existingSecret` is empty while `create` is false. The 10x engine exits non-zero at startup without a valid license, so an install missing one is a guaranteed crash-loop; the chart refuses it up front rather than letting the pod fail with an error that names the wrong cause.
 
 Prefer `--set-file` over `--set` so the JWT stays out of your shell history:
 
@@ -123,7 +98,7 @@ For clusters that have no path to the Log10x SaaS (security policy, isolated net
 airgapped: true
 ```
 
-When enabled, the engine verifies the license JWT locally against the embedded public key and makes **zero** outbound calls to the Log10x gateway — no startup validation, no metrics reporting, no user-attribute enrichment. Customer-configured outputs (Splunk, Datadog, Elastic, etc.) are unaffected.
+The engine then verifies the license JWT locally and makes zero outbound calls to the Log10x gateway: no startup validation, no metrics reporting and no user-attribute enrichment. Your own outputs (Splunk, Datadog, Elastic and others) work as before.
 
 `airgapped: true` is honored for every license type, including `demo` and `limited`.
 
@@ -179,7 +154,7 @@ tenx:
       memory: 768Mi
 ```
 
-Measured with these defaults: on a microservices stream (the OpenTelemetry demo, 197,430 lines) the engine peaks at 337 Mi and Fluent Bit at 40 Mi; on 4,747,963 lines with 136,461 distinct templates (LogHub BGL) the engine peaks at 699 Mi and is not killed. Raise `maxHeap` and the limit together, keeping the limit 256Mi above the heap.
+Raise `maxHeap` and the limit together, keeping the limit 256Mi above the heap.
 
 ### DaemonSet placement
 
@@ -239,9 +214,7 @@ tenx:
 
 Fluent Bit is probed over its HTTP metrics endpoint (`livenessProbe` / `readinessProbe` at the root of `values.yaml`).
 
-The 10x engine container has **no liveness probe**, on purpose. The engine runs as PID 1 and exposes no health surface: no HTTP endpoint, no heartbeat file, no progress file. The only socket it opens is the Forward input socket. Earlier chart versions shipped `exec: ["sh","-c","kill -0 1"]`, which asks the kernel whether the probe's own parent process exists and therefore can never fail; 210 seconds of `SIGSTOP` on the engine produced 0 restarts, `ready=true`, and zero probe events. A probe that cannot fail is worse than no probe, because it reads as coverage. Engine exit is still handled without one: the container exits with the engine and the kubelet restarts the pod.
-
-Set `tenx.livenessProbe` yourself if you have an out-of-band signal worth probing.
+Kubernetes restarts the 10x container when the engine exits. Set `tenx.livenessProbe` to add a probe of your own.
 
 ## Under the hood
 
@@ -250,7 +223,7 @@ The chart deploys a [DaemonSet](https://kubernetes.io/docs/concepts/workloads/co
 **Resources created:**
 - **DaemonSet**: One pod per node, two containers each (Fluent Bit + 10x sidecar)
 - **Service**: ClusterIP exposing the Fluent Bit metrics endpoint (port 2020)
-- **Secrets**: API key secret, Git token secret (if needed)
+- **Secrets**: License and Git token, when you set them
 - **ServiceAccount + RBAC**: For namespace and pod metadata access
 - **ConfigMap**: Fluent Bit configuration
 
@@ -260,10 +233,10 @@ The chart deploys a [DaemonSet](https://kubernetes.io/docs/concepts/workloads/co
 Container logs → Fluent Bit (tailer) → Unix socket (Forward protocol) → 10x sidecar → Log10x SaaS
 ```
 
-1. **Fluent Bit** tails container log files from the host's `/var/log/containers` (read-only mount), enriches with Kubernetes metadata, applies the include/exclude filters, and forwards to the 10x sidecar via a Unix socket.
-2. **10x sidecar** runs the `@apps/reporter` pipeline against the incoming events: classification, pattern detection, cost analysis, and ships results to the metrics backend you configure.
+1. **Fluent Bit** tails container logs, adds Kubernetes metadata, applies the filters and forwards to the sidecar.
+2. **10x sidecar** finds the pattern of each event and sends the results to the metrics backend you configure.
 
-The two containers communicate via a shared `emptyDir` volume containing the Unix socket — no network port between them. The data path stays private to the pod with no listening tcp surface.
+The two containers talk over a Unix socket inside the pod, with no network port between them. The data path stays private to the pod with no listening tcp surface.
 
 ### Git config fetcher
 
