@@ -67,7 +67,7 @@ curl -u user:password -X POST https://indexer.example.com/streamer/index \
 
 curl -u user:password -X POST https://retriever.example.com/streamer/query \
   -H "Content-Type: application/json" \
-  -d '{"search": "(severity_level == \"ERROR\")", "from": "2024-01-01T00:00:00Z", "to": "2024-01-02T00:00:00Z"}'
+  -d '{"search": "(severity_level == \"ERROR\")", "from": "now(\"-1h\")", "to": "now()"}'
 ```
 
 If the install fails with `validate.nginx.ingress.kubernetes.io`, wait for the ingress controller to be ready and run it again.
