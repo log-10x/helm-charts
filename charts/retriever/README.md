@@ -28,7 +28,7 @@ On Azure, substitute Azure Storage Queues and Blob containers and see
 
 ```bash
 helm install my-retriever log10x/retriever-10x \
-  --version 1.0.26 \
+  --version 1.0.27 \
   --set log10xApiKey="your-api-key" \
   --set indexQueueUrl="https://sqs.us-west-2.amazonaws.com/.../index-queue" \
   --set queryQueueUrl="https://sqs.us-west-2.amazonaws.com/.../query-queue" \
@@ -107,7 +107,7 @@ fluentBit:
 Install:
 
 ```bash
-helm install my-retriever log10x/retriever-10x --version 1.0.26 -f values.yaml
+helm install my-retriever log10x/retriever-10x --version 1.0.27 -f values.yaml
 ```
 
 ## Key Configuration
@@ -302,7 +302,7 @@ Three settings the script pins, each of which costs a run when it is wrong:
 and the emitted values file pins it as `image.tag`.
 
 **Chart version.** The `helm install` the script prints carries
-`--version 1.0.26`, the version of the chart this script shipped inside, so the
+`--version 1.0.27`, the version of the chart this script shipped inside, so the
 install matches the script rather than whatever is newest in the repository.
 `CHART_VERSION` in the script and `version` in `Chart.yaml` are kept in sync by
 hand.
@@ -378,7 +378,7 @@ storage:
 Install with the key kept out of the values file:
 
 ```bash
-helm install my-retriever log10x/retriever-10x --version 1.0.26 \
+helm install my-retriever log10x/retriever-10x --version 1.0.27 \
   -f azure-values.yaml \
   --set-string storage.azure.auth.accountKey="$AZURE_STORAGE_KEY"
 ```

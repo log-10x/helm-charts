@@ -2,7 +2,7 @@ apiVersion: v2
 name: cron-10x
 description: Official Log10x helm chart for running the 10x Compiler as a scheduled CronJob
 type: application
-version: 1.1.4
+version: 1.1.5
 # artifacthub.io/images below names this tag. Change both together.
 appVersion: 1.1.183
 home: https://github.com/log-10x/helm-charts
@@ -22,4 +22,4 @@ annotations:
       image: log10x/compiler-10x:1.1.183
   artifacthub.io/changes: |
     - kind: changed
-      description: "The default image is log10x/compiler-10x:1.1.183, engine release 1.1.183."
+      description: "Documentation text."
