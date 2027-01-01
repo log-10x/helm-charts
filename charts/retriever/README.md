@@ -1,22 +1,13 @@
 # Log10x Retriever Helm Chart
 
-Official Helm chart for deploying SQS-based Log10x pipeline streaming clusters on Kubernetes.
-
-## Overview
-
-This chart deploys one or more **cluster deployments** with specific roles for processing tasks. Each cluster can handle one or more roles:
-- **Index**: Process indexing requests from SQS
-- **Query**: Process query requests and generate sub-queries
-- **Stream**: Execute stream tasks from SQS and forward results to configured destinations
-
-Stream workers automatically include a **fluent-bit sidecar** for log forwarding to destinations like S3, CloudWatch, Elasticsearch, Splunk, Datadog, or Azure Monitor.
+Keep logs in your own S3 or Azure Blob storage, query them on demand, and stream the results to your log platform. This chart deploys the Log10x Retriever on Kubernetes.
 
 ## Prerequisites
 
 - Kubernetes 1.19+
 - Helm 3.0+
 - AWS SQS queues (recommended: use [terraform-aws-tenx-retriever-infra](https://registry.terraform.io/modules/log-10x/tenx-retriever-infra/aws))
-- Log10x API key, or nothing, to run on the engine's built-in evaluation license
+- Log10x API key (optional)
 - AWS credentials configured (via IRSA or service account annotations)
 
 On Azure, substitute Azure Storage Queues and Blob containers and see
@@ -27,6 +18,7 @@ On Azure, substitute Azure Storage Queues and Blob containers and see
 ### Basic Installation (Single All-in-One Cluster)
 
 ```bash
+helm repo add log10x https://log-10x.github.io/helm-charts
 helm install my-retriever log10x/retriever-10x \
   --version 1.0.27 \
   --set log10xApiKey="your-api-key" \
@@ -110,20 +102,30 @@ Install:
 helm install my-retriever log10x/retriever-10x --version 1.0.27 -f values.yaml
 ```
 
+## Roles
+
+The chart deploys one or more clusters. Each cluster handles one or more roles:
+
+- **Index**: processes indexing requests from the queue
+- **Query**: processes query requests and generates sub-queries
+- **Stream**: executes stream tasks and forwards the results to your destination
+
+Stream workers include a fluent-bit sidecar. It forwards to S3, CloudWatch, Elasticsearch, Splunk, Datadog or Azure Monitor.
+
 ## Key Configuration
 
 ### Global Settings
 
 | Parameter | Description | Required |
 |-----------|-------------|----------|
-| `log10xApiKey` | Log10x API key. Leave it empty and name no `apiKeySecret.existingSecret` to run on the engine's built-in evaluation license: the chart then creates no Secret and sets no `TENX_API_KEY`. | No |
+| `log10xApiKey` | Log10x API key. With this and `apiKeySecret.existingSecret` empty, the chart creates no Secret and sets no `TENX_API_KEY`. | No |
 | `indexQueueUrl` | SQS queue URL for index operations | For index role |
 | `queryQueueUrl` | SQS queue URL for query operations | For query role |
 | `subQueryQueueUrl` | SQS queue URL for sub-query operations | For query role |
 | `streamQueueUrl` | SQS queue URL for stream operations | For stream role |
 | `inputBucket` | S3 bucket for input data | Recommended |
 | `indexBucket` | S3 bucket path for indexed results | Recommended |
-| `queryLogGroup` | CloudWatch Logs log group for query event logging | Recommended |
+| `queryLogGroup` | CloudWatch Logs group for query events (AWS only; leave it unset on Azure) | Recommended |
 
 ### Cluster Settings
 
@@ -140,8 +142,6 @@ helm install my-retriever log10x/retriever-10x --version 1.0.27 -f values.yaml
 | `clusters[].autoscaling.enabled` | Enable HPA | `false` |
 
 ### Fluent-bit Configuration (Stream Workers Only)
-
-Stream workers automatically deploy a fluent-bit sidecar for log forwarding.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
@@ -175,13 +175,7 @@ fluentBit:
 
 ### Scheduled Queries
 
-The chart supports running scheduled queries as Kubernetes CronJobs. Each CronJob sends predefined query messages to the query SQS queue on a specified schedule.
-
-**Use cases:**
-- Recurring error reports (hourly, daily)
-- Scheduled monitoring checks
-- Automated data exports
-- Periodic audit queries
+Each scheduled query is a Kubernetes CronJob that sends a query to the query queue.
 
 **Configuration:**
 
@@ -236,15 +230,12 @@ Queries use Log10x YAML-style configuration expressions that are parsed by the q
 - **Duration**: `parseDuration("5m")` - 5 minutes, supports: `ms`, `s`, `m`, `h`
 - **Bytes**: `parseBytes("100MB")` - size in bytes, supports: `B`, `KB`, `MB`, `GB`
 
-**Default Values:**
+**Notes:**
 
-The Log10x query server automatically applies defaults from your pipeline configuration for any fields not explicitly specified in the query. This means you only need to specify `from`, `to`, and optionally `search` or other query-specific fields.
-
-**Important Notes:**
-- **Timezone**: All cron schedules run in UTC
-- **Multiple queries per job**: Each job can define multiple queries that are sent sequentially
-- **IAM permissions**: CronJobs use the same service account as retriever pods. The IRSA role that grants `sqs:ReceiveMessage` for query workers automatically provides `sqs:SendMessage` permission needed by CronJobs
-- **Required fields per query**: Only `from` and `to` are required - the query server applies configured defaults for all other fields
+- Cron schedules run in UTC.
+- A job can hold several queries. They are sent one after another.
+- CronJobs use the retriever service account. Its role needs `sqs:SendMessage`.
+- Each query needs `from` and `to`. Your pipeline configuration supplies defaults for the other fields.
 
 **Monitoring scheduled queries:**
 
@@ -264,19 +255,11 @@ kubectl create job --from=cronjob/<release>-retriever-10x-<job-name> manual-run
 
 ## Azure Blob Storage
 
-Set `storage.provider: azure` to run against Azure Blob Storage and Azure Storage
-Queues instead of S3 and SQS. The S3 and SQS keys are ignored; containers and
-queues come from `storage.azure`. The default, `aws`, is unchanged.
+Set `storage.provider: azure` to use Azure Blob Storage and Azure Storage Queues in place of S3 and SQS. Containers and queues come from `storage.azure`, and the S3 and SQS keys are ignored.
 
 ### Provisioning Script
 
-`scripts/azure/provision-retriever.sh` creates the resource group, the storage
-account, the input and index containers, the four Storage Queues, the managed
-identity and its role assignments, the Event Grid subscription that feeds the
-index queue, an AKS cluster with the OIDC issuer and workload identity enabled,
-and the federated credential that binds the identity to the release service
-account. It then writes the values file that installs against all of it.
-Re-running converges on the same state; `--destroy` deletes the resource group.
+`scripts/azure/provision-retriever.sh` creates everything the chart needs on Azure, including an AKS cluster, and writes the values file:
 
 ```bash
 bash scripts/azure/provision-retriever.sh \
@@ -285,49 +268,30 @@ bash scripts/azure/provision-retriever.sh \
   --values-out ./values/azure-values.yaml
 ```
 
-Run it through `bash`. `helm package` writes every file in a chart tarball as
-mode 0644 whatever its mode in git, so the copy that comes out of `helm pull
---untar` is not executable and `./provision-retriever.sh` is refused with
-`Permission denied`.
+The script creates:
 
-The directory for `--values-out` does not have to exist; the script creates it.
-A path it cannot create or cannot write to is still refused.
+- The resource group, the storage account, and the input and index containers
+- The four Storage Queues and the Event Grid subscription that feeds the index queue
+- An AKS cluster with the OIDC issuer and workload identity enabled
+- The managed identity, its role assignments and its federated credential
 
-`--dry-run` validates the arguments, creates that directory, prints what would
-be provisioned and stops without touching a single Azure resource.
+Run it again at any time. `--destroy` deletes the resource group. `--dry-run` validates the arguments, creates the `--values-out` directory and prints what would be provisioned.
 
-Three settings the script pins, each of which costs a run when it is wrong:
+Settings you can change:
 
-**Image tag.** `--image-tag` defaults to `1.1.183`, the chart's `appVersion`,
-and the emitted values file pins it as `image.tag`.
+- **Image tag.** `--image-tag` defaults to `1.1.183`, the chart's `appVersion`. The values file pins it as `image.tag`.
+- **Node size.** `--node-size` or `AKS_NODE_SIZE`, default `Standard_D2s_v7`. If your subscription refuses it, the script prints the command that lists the sizes you can use.
+- **Operator roles.** The script grants you `Storage Blob Data Contributor` and `Storage Queue Data Contributor` on the account.
 
-**Chart version.** The `helm install` the script prints carries
-`--version 1.0.27`, the version of the chart this script shipped inside, so the
-install matches the script rather than whatever is newest in the repository.
-`CHART_VERSION` in the script and `version` in `Chart.yaml` are kept in sync by
-hand.
-
-**Node size.** `--node-size` defaults to `Standard_D2s_v7`, and `AKS_NODE_SIZE`
-overrides it. Subscriptions differ in which VM sizes they allow, and a refused
-size fails the whole cluster create with `The VM size of <size> is not allowed in
-your subscription`. When that happens the script prints the `az vm list-skus`
-query that lists the sizes this subscription and region do allow, next to the
-exact command to re-run. On the subscription this was proven against,
-`Standard_D2s_v7`, `Standard_D4s_v7` and `Standard_D4as_v7` were all accepted.
-
-**Operator roles.** Owner on the subscription carries no data plane access to
-blobs and queues, so `az storage blob upload --auth-mode login` is refused even
-for the person who created the account. The script grants the signed in operator
-`Storage Blob Data Contributor` and `Storage Queue Data Contributor` on the
-account, alongside the managed identity the pods use. It handles both a user
-login and a service principal login. Pass `--no-operator-roles` to skip the
-grant, and pass `--account-key` on every data plane command instead.
+To skip the operator grant, pass `--no-operator-roles`, and pass `--account-key` on every data plane command instead.
 
 ### Workload Identity (AKS)
 
-Requires the workload identity webhook on the cluster, a user-assigned managed
-identity with `Storage Blob Data Contributor` and `Storage Queue Data Contributor`
-on the account, and a federated credential bound to the service account.
+You need:
+
+- The workload identity webhook on the cluster
+- A user-assigned managed identity with `Storage Blob Data Contributor` and `Storage Queue Data Contributor` on the account
+- A federated credential bound to the service account
 
 ```yaml
 log10xApiKey: "your-api-key"
@@ -349,10 +313,9 @@ storage:
       tenantId: "<entra tenant id>"
 ```
 
-The chart adds the `azure.workload.identity/use: "true"` pod label and the
-`azure.workload.identity/client-id` service account annotation. The webhook injects
-`AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_FEDERATED_TOKEN_FILE`. Any
-`eks.amazonaws.com/*` annotation on the service account is dropped.
+The chart adds the `azure.workload.identity/use: "true"` pod label and the `azure.workload.identity/client-id` service account annotation. The webhook injects `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_FEDERATED_TOKEN_FILE`.
+
+Any `eks.amazonaws.com/*` annotation on the service account is dropped.
 
 ### Account Key
 
@@ -406,9 +369,6 @@ helm install my-retriever log10x/retriever-10x --version 1.0.27 \
 Exactly one credential may be set, and it must match `auth.method`.
 `workloadIdentity` takes none.
 
-**Not available on Azure:** `queryLogGroup` writes to CloudWatch Logs and has no
-Azure equivalent. Leave it unset.
-
 Scheduled queries use `mcr.microsoft.com/azure-cli` and `az storage message put`
 against `storage.azure.queues.query`. Override the image with
 `scheduledQueries.azureImage`.
@@ -434,28 +394,9 @@ For detailed IAM policy examples, see the [terraform-aws-tenx-retriever-infra](h
 
 ## Advanced Configuration
 
-### Persistent Storage for Heap Dumps
+### Java Options
 
-For debugging memory issues, you can configure persistent storage for Java heap dumps that occur on OutOfMemoryError:
-
-1. **Create a PersistentVolumeClaim:**
-
-```yaml
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: indexer-heap-dumps
-  namespace: my-namespace
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 10Gi
-  storageClassName: gp3
-```
-
-2. **Configure the cluster to use the volume:**
+When overriding `JAVA_OPTS_APPEND`, keep these options beside your own:
 
 ```yaml
 clusters:
@@ -463,27 +404,12 @@ clusters:
     roles: ["index"]
     extraEnv:
       - name: JAVA_OPTS_APPEND
-        value: "-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/heap-dumps/heapdump.hprof -Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager -Djdk.httpclient.allowRestrictedHeaders=host -Dfile.encoding=UTF-8"
-    extraVolumes:
-      - name: heap-dumps
-        persistentVolumeClaim:
-          claimName: indexer-heap-dumps
-    extraVolumeMounts:
-      - name: heap-dumps
-        mountPath: /heap-dumps
+        value: "-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager -Djdk.httpclient.allowRestrictedHeaders=host -Dfile.encoding=UTF-8"
 ```
 
-3. **Retrieve heap dumps after an OOM:**
+### Ingress
 
-```bash
-# List heap dumps
-kubectl exec -n my-namespace <indexer-pod-name> -- ls -lh /heap-dumps/
-
-# Copy heap dump to local machine for analysis
-kubectl cp my-namespace/<indexer-pod-name>:/heap-dumps/heapdump.hprof ./heapdump.hprof
-```
-
-**Note:** When overriding `JAVA_OPTS_APPEND`, you must include all required Quarkus options (shown in the example above) to ensure the application runs correctly.
+To call the index and query endpoints over HTTP, see the [ingress guide](https://github.com/log-10x/helm-charts/blob/main/charts/retriever/docs/ingress-minikube-guide.md).
 
 ### Custom Configuration with ConfigMaps
 
@@ -522,8 +448,10 @@ kubectl get pods -l app=retriever-10x
 
 ## Documentation
 
-For comprehensive installation guides, architecture details, and advanced configuration, visit the [Log10x documentation](https://doc.log10x.com).
+Installation guides and architecture are in the [Log10x documentation](https://doc.log10x.com).
 
 ## License
 
-Copyright © 2025 Log10x
+This chart is licensed under the [MIT License](https://github.com/log-10x/helm-charts/blob/main/LICENSE).
+
+The Log10x engine is free on up to 10 nodes with no licence token, and priced per node above that. See [pricing](https://www.log10x.com/pricing).
