@@ -24,7 +24,7 @@ annotations:
       image: amazon/aws-cli:2.15.17
   artifacthub.io/changes: |
     - kind: changed
-      description: "The ingress is off by default. An enabled ingress requires defaultIngress.authenticatesCallers."
+      description: "The ingress is off by default. Upgrading with default values removes the ingress. Set defaultIngress.enabled and defaultIngress.authenticatesCallers to true to keep it."
     - kind: changed
       description: "The network policy is on by default, with no allowed callers. Add callers to networkPolicy.ingress."
     - kind: fixed

@@ -123,6 +123,17 @@ storage:
     # Options: queue (Azure Storage Queue), http
     # Environment variable: TENX_OBJECT_STORAGE_INVOKE
     # The AWS equivalent is sqs, which Azure does not have.
+    # When queues.subquery or queues.stream holds the Service URL of another cluster
+    # in this release, allow the release's pods to call each other:
+    # networkPolicy:
+    #   ingress:
+    #     - from:
+    #         - podSelector:
+    #             matchLabels:
+    #               app.kubernetes.io/instance: <release name>
+    #       ports:
+    #         - protocol: TCP
+    #           port: 8080
     invoke: queue
 
     # Quarkus cloud accessor that polls the work queues.
@@ -686,7 +697,7 @@ scheduledQueries:
 # Services are used for:
 #   - Health check endpoints
 #   - Ingress routing (when ingress is enabled)
-#   - Internal pod-to-pod communication
+#   - Pod-to-pod communication, for callers allowed in networkPolicy.ingress
 service:
   type: ClusterIP
   port: 80
@@ -707,7 +718,7 @@ defaultIngress:
   # States that the ingress authenticates callers. An enabled ingress requires true.
   # Configure the authentication itself on the ingress controller, for example with
   # the annotations below.
-  # Individual clusters can override with cluster.ingress.authenticatesCallers
+  # Clusters inherit this value. A cluster that changes its ingress class or annotations must set its own ingress.authenticatesCallers to match.
   authenticatesCallers: false
 
   # Ingress class name (nginx, alb, traefik, etc.)

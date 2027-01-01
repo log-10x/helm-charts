@@ -432,6 +432,20 @@ networkPolicy:
 
 To allow every pod in a namespace, such as an ingress controller's, leave out `podSelector`. For a load balancer that sends traffic straight to pod IPs, use an `ipBlock` with its subnet.
 
+Scraping the fluent-bit metrics port, 2020, from inside the cluster needs its own rule. This example allows the `monitoring` namespace on that port only:
+
+```yaml
+networkPolicy:
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 2020
+```
+
 ### Ingress
 
 The ingress is off by default. To enable it, configure authentication on it, then set `defaultIngress.enabled` and `defaultIngress.authenticatesCallers` to `true`. The install fails while an ingress is enabled without `authenticatesCallers`.

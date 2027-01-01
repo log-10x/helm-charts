@@ -96,7 +96,24 @@ Add the controller to networkPolicy.ingress.
 {{- end }}
 
 To view ingress resources:
-  kubectl get ingress -l app={{ include "log10x-retriever.name" . }}
+{{- range .Values.clusters }}
+  {{- $ingressConfig := .ingress | default dict }}
+  {{- $ingressEnabled := $.Values.defaultIngress.enabled }}
+  {{- if hasKey $ingressConfig "enabled" }}
+    {{- $ingressEnabled = $ingressConfig.enabled }}
+  {{- end }}
+  {{- if and $ingressEnabled (or (has "index" .roles) (has "query" .roles)) }}
+  kubectl get ingress {{ include "log10x-retriever.fullname" $ }}-{{ .name }}
+  {{- end }}
+{{- end }}
+{{- else }}
+
+To call the endpoints from your machine on port 8080:
+{{- range .Values.clusters }}
+  {{- if or (has "index" .roles) (has "query" .roles) }}
+  kubectl port-forward svc/{{ include "log10x-retriever.fullname" $ }}-{{ .name }} 8080:{{ $.Values.service.port }}
+  {{- end }}
+{{- end }}
 {{- end }}
 
 {{- $hasStreamWorker := false }}
@@ -177,7 +194,7 @@ To check logs for a specific job:
   kubectl logs job/<job-name>
 
 To manually trigger a scheduled query:
-  kubectl create job --from=cronjob/{{ include "log10x-retriever.fullname" . }}-scheduled-query-<schedule-name> <manual-job-name>
+  kubectl create job --from=cronjob/{{ include "log10x-retriever.fullname" . }}-<job-name> <manual-job-name>
 {{- end }}
 
 For more information, visit: https://github.com/log-10x/helm-charts
