@@ -236,7 +236,7 @@ Container logs → Fluent Bit (tailer) → Unix socket (Forward protocol) → 10
 1. **Fluent Bit** tails container logs, adds Kubernetes metadata, applies the filters and forwards to the sidecar.
 2. **10x sidecar** finds the pattern of each event and sends the results to the metrics backend you configure.
 
-The two containers talk over a Unix socket inside the pod, with no network port between them.
+The two containers talk over a Unix socket inside the pod, with no network port between them. The data path stays private to the pod with no listening tcp surface.
 
 ### Git config fetcher
 
