@@ -8,7 +8,7 @@ metadata:
 spec:
   podSelector:
     matchLabels:
-      app: {{ include "log10x-retriever.name" . }}
+      {{- include "log10x-retriever.podSelectorLabels" . | nindent 6 }}
 
   policyTypes:
     - Ingress

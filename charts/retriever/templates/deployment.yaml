@@ -27,7 +27,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
-        app: {{ include "log10x-retriever.name" $ }}
+        {{- include "log10x-retriever.podSelectorLabels" $ | nindent 8 }}
         cluster: {{ $cluster.name }}
         {{- if include "log10x-retriever.azureWorkloadIdentity" $ }}
         azure.workload.identity/use: "true"

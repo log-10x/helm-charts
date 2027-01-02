@@ -44,7 +44,6 @@ To check pod health:
 {{- if $hasAnyIngress }}
 
 Ingress Configuration:
-{{- $hasAnyAuth := false }}
 {{- range $index, $cluster := .Values.clusters }}
 {{- $ingressConfig := $cluster.ingress | default dict }}
 {{- $ingressEnabled := $.Values.defaultIngress.enabled }}
@@ -70,12 +69,6 @@ Ingress Configuration:
 {{- if $tlsEnabled }}
   {{- $protocol = "https" }}
 {{- end }}
-{{- $defaultAnnotations := $.Values.defaultIngress.annotations | default dict }}
-{{- $clusterAnnotations := $ingressConfig.annotations | default dict }}
-{{- $mergedAnnotations := merge $clusterAnnotations $defaultAnnotations }}
-{{- if $mergedAnnotations }}
-  {{- $hasAnyAuth = true }}
-{{- end }}
   - Cluster: {{ $cluster.name }}
     Host: {{ $host }}
     {{- if $tlsEnabled }}
@@ -85,42 +78,42 @@ Ingress Configuration:
     {{- end }}
     Exposed endpoints:
     {{- if $hasIndexRole }}
-      * POST {{ $protocol }}://{{ $host }}/retriever/index - Index files
+      * POST {{ $protocol }}://{{ $host }}/streamer/index - Index files
     {{- end }}
     {{- if $hasQueryRole }}
-      * POST {{ $protocol }}://{{ $host }}/retriever/query - Run queries
+      * POST {{ $protocol }}://{{ $host }}/streamer/query - Run queries
+      * GET {{ $protocol }}://{{ $host }}/streamer/query/<id>/status - Query status
     {{- end }}
       * GET {{ $protocol }}://{{ $host }}/metrics/load - View load metrics
 {{- end }}
 {{- end }}
 {{- end }}
 
-{{- if not $hasAnyAuth }}
+{{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.ingress) }}
 
-⚠️  SECURITY WARNING: No authentication configured on ingress!
-
-  Your REST endpoints are currently exposed WITHOUT authentication.
-  Consider adding authentication via ingress annotations:
-
-  Basic Auth (NGINX):
-    defaultIngress.annotations:
-      nginx.ingress.kubernetes.io/auth-type: basic
-      nginx.ingress.kubernetes.io/auth-secret: <secret-name>
-
-  AWS Cognito (ALB):
-    defaultIngress.annotations:
-      alb.ingress.kubernetes.io/auth-type: cognito
-      alb.ingress.kubernetes.io/auth-idp-cognito: '{"userPoolArn":"...","userPoolClientId":"...","userPoolDomain":"..."}'
-
-  IP Whitelist (NGINX):
-    defaultIngress.annotations:
-      nginx.ingress.kubernetes.io/whitelist-source-range: "10.0.0.0/8,192.168.1.0/24"
-
-  For more security options, visit: https://github.com/log-10x/helm-charts/tree/main/charts/retriever
+The network policy allows no callers, so the ingress controller cannot reach the pods.
+Add the controller to networkPolicy.ingress.
 {{- end }}
 
 To view ingress resources:
-  kubectl get ingress -l app={{ include "log10x-retriever.name" . }}
+{{- range .Values.clusters }}
+  {{- $ingressConfig := .ingress | default dict }}
+  {{- $ingressEnabled := $.Values.defaultIngress.enabled }}
+  {{- if hasKey $ingressConfig "enabled" }}
+    {{- $ingressEnabled = $ingressConfig.enabled }}
+  {{- end }}
+  {{- if and $ingressEnabled (or (has "index" .roles) (has "query" .roles)) }}
+  kubectl get ingress {{ include "log10x-retriever.fullname" $ }}-{{ .name }}
+  {{- end }}
+{{- end }}
+{{- else }}
+
+To call the endpoints from your machine on port 8080:
+{{- range .Values.clusters }}
+  {{- if or (has "index" .roles) (has "query" .roles) }}
+  kubectl port-forward svc/{{ include "log10x-retriever.fullname" $ }}-{{ .name }} 8080:{{ $.Values.service.port }}
+  {{- end }}
+{{- end }}
 {{- end }}
 
 {{- $hasStreamWorker := false }}
@@ -201,7 +194,7 @@ To check logs for a specific job:
   kubectl logs job/<job-name>
 
 To manually trigger a scheduled query:
-  kubectl create job --from=cronjob/{{ include "log10x-retriever.fullname" . }}-scheduled-query-<schedule-name> <manual-job-name>
+  kubectl create job --from=cronjob/{{ include "log10x-retriever.fullname" . }}-<job-name> <manual-job-name>
 {{- end }}
 
 For more information, visit: https://github.com/log-10x/helm-charts

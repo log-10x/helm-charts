@@ -57,7 +57,7 @@ spec:
       http:
         paths:
           {{- if $hasIndexRole }}
-          - path: /retriever/index
+          - path: /streamer/index
             {{- if $ingressSupportsPathType }}
             pathType: Prefix
             {{- end }}
@@ -73,7 +73,7 @@ spec:
               {{- end }}
           {{- end }}
           {{- if $hasQueryRole }}
-          - path: /retriever/query
+          - path: /streamer/query
             {{- if $ingressSupportsPathType }}
             pathType: Prefix
             {{- end }}
